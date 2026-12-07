@@ -3,14 +3,19 @@
 namespace App\Livewire;
 
 use App\Casts\E164PhoneNumberCast;
+use App\Exceptions\ProductScraper\ProductScrapeException;
+use App\Exceptions\ProductScraper\UnsafeUrlException;
 use App\Models\User;
 use App\Models\Wish;
 use App\Models\Wishlist;
+use App\Services\ProductScraper\ProductScraperService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
@@ -18,6 +23,16 @@ use Livewire\Component;
 
 class WishlistManager extends Component
 {
+    private const string CREATE_TAB_MANUAL = 'manual';
+
+    private const string CREATE_TAB_LINK = 'link';
+
+    private const string CREATE_TAB_SESSION_KEY = 'wish_create_tab';
+
+    private const string CREATE_TAB_COOKIE_NAME = 'gavelisten_wish_create_tab';
+
+    private const int SCRAPE_RATE_LIMIT_PER_MINUTE = 20;
+
     #[Validate(['required', 'string', 'max:255'], as: 'title')]
     public string $title = '';
 
@@ -29,6 +44,20 @@ class WishlistManager extends Component
 
     #[Validate(['nullable', 'numeric', 'min:0', 'max:9999999.99'], as: 'price')]
     public ?string $price = null;
+
+    public string $formTab = self::CREATE_TAB_MANUAL;
+
+    public string $preferredCreateTab = self::CREATE_TAB_MANUAL;
+
+    public bool $linkDetailsVisible = false;
+
+    public bool $linkFetched = false;
+
+    public ?string $fetchNotice = null;
+
+    public string $fetchNoticeType = 'info';
+
+    public ?string $lastFetchedUrl = null;
 
     public string $wishlistTitle = '';
 
@@ -76,6 +105,16 @@ class WishlistManager extends Component
                     $this->selectedWishlistId = $wishlistId;
                 }
             }
+        }
+
+        $rememberedTab = session(
+            self::CREATE_TAB_SESSION_KEY,
+            request()->cookie(self::CREATE_TAB_COOKIE_NAME),
+        );
+
+        if (in_array($rememberedTab, [self::CREATE_TAB_MANUAL, self::CREATE_TAB_LINK], true)) {
+            $this->preferredCreateTab = $rememberedTab;
+            $this->formTab = $rememberedTab;
         }
     }
 
@@ -304,7 +343,136 @@ class WishlistManager extends Component
 
         $this->resetForm();
         $this->editingWishId = null;
+        $this->formTab = $this->preferredCreateTab;
         $this->showFormModal = true;
+    }
+
+    /**
+     * Switch the active tab in the create wish modal.
+     */
+    public function setFormTab(string $tab): void
+    {
+        if ($this->editingWishId !== null) {
+            return;
+        }
+
+        if (! in_array($tab, [self::CREATE_TAB_MANUAL, self::CREATE_TAB_LINK], true)) {
+            return;
+        }
+
+        $this->formTab = $tab;
+        $this->resetErrorBag('url');
+
+        if ($tab === self::CREATE_TAB_LINK && filled($this->title)) {
+            $this->linkDetailsVisible = true;
+        }
+
+        $this->dispatch('wish-tab-changed');
+    }
+
+    /**
+     * Reset the fetched button state when the user edits the URL field.
+     */
+    public function updatedUrl(): void
+    {
+        $this->linkFetched = false;
+    }
+
+    /**
+     * Fetch product metadata from the provided URL and pre-fill wish fields.
+     */
+    public function fetchProductFromUrl(ProductScraperService $scraper): void
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        abort_unless($this->wishlist->canBeEditedBy($user), 403);
+
+        $rateLimitKey = 'scrape-product-url:'.$user->id;
+        if (RateLimiter::tooManyAttempts($rateLimitKey, self::SCRAPE_RATE_LIMIT_PER_MINUTE)) {
+            $seconds = RateLimiter::availableIn($rateLimitKey);
+            $this->addError('url', __('Too many link lookups. Please try again in :seconds seconds.', ['seconds' => $seconds]));
+
+            return;
+        }
+
+        $normalizedUrl = trim((string) $this->url);
+        if (
+            $normalizedUrl !== ''
+            && preg_match('#^[a-z][a-z0-9+\-.]*://#i', $normalizedUrl) !== 1
+            && preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+([\/?#]\S*)?$/i', $normalizedUrl) === 1
+        ) {
+            $normalizedUrl = 'https://'.$normalizedUrl;
+        }
+
+        $this->url = $normalizedUrl;
+
+        $this->validate([
+            'url' => ['required', 'url:http,https', 'max:2048'],
+        ], [], [
+            'url' => __('Link'),
+        ]);
+
+        RateLimiter::increment($rateLimitKey);
+
+        $this->linkFetched = false;
+        $this->fetchNotice = null;
+        $this->fetchNoticeType = 'info';
+        $this->resetErrorBag(['title', 'description', 'price']);
+
+        try {
+            $scraped = $scraper->scrape($this->url);
+        } catch (UnsafeUrlException) {
+            $this->addError('url', __('This link cannot be fetched for security reasons.'));
+
+            return;
+        } catch (ProductScrapeException) {
+            $this->linkDetailsVisible = true;
+            $this->fetchNotice = __('Could not fetch product details from this link. You can fill in the fields manually below.');
+            $this->fetchNoticeType = 'warning';
+            $this->dispatch('wish-link-fetched');
+
+            return;
+        }
+
+        $isDifferentUrl = $this->lastFetchedUrl !== null && $this->lastFetchedUrl !== $this->url;
+        if ($isDifferentUrl) {
+            $this->title = '';
+            $this->price = null;
+        }
+
+        $this->lastFetchedUrl = $this->url;
+
+        if ($scraped->title !== null) {
+            $this->title = $scraped->title;
+        }
+
+        $editablePrice = $scraped->editablePrice();
+        if ($editablePrice !== null) {
+            $this->price = $editablePrice;
+        }
+
+        $this->linkDetailsVisible = true;
+
+        if ($scraped->title !== null && $editablePrice !== null) {
+            if ($scraped->currency !== null && $scraped->currency !== 'DKK') {
+                $this->fetchNotice = __('Product details fetched. Note: the price on the page is in :currency — please verify the amount in kr.', ['currency' => $scraped->currency]);
+                $this->fetchNoticeType = 'warning';
+            } else {
+                $this->linkFetched = true;
+            }
+        } elseif ($scraped->title !== null) {
+            $this->fetchNotice = __('Product title fetched, but no price was found. You can enter the price manually below.');
+            $this->fetchNoticeType = 'info';
+        } elseif ($editablePrice !== null) {
+            $this->fetchNotice = __('Price fetched, but no product title was found. Please enter a title below.');
+            $this->fetchNoticeType = 'info';
+        } else {
+            $this->fetchNotice = __('No product details were found on this page. You can fill in the fields manually below.');
+            $this->fetchNoticeType = 'warning';
+        }
+
+        $this->dispatch('wish-link-fetched');
     }
 
     /**
@@ -318,6 +486,7 @@ class WishlistManager extends Component
         abort_unless($this->wishlist->canBeEditedBy($user), 403);
 
         $this->resetForm();
+        $this->formTab = self::CREATE_TAB_MANUAL;
 
         $wish = $this->wishlist->wishes()->findOrFail($wishId);
 
@@ -367,6 +536,8 @@ class WishlistManager extends Component
             'price' => $formattedPrice,
         ];
 
+        $isCreating = ! $this->editingWishId;
+
         if ($this->editingWishId) {
             $wish = $this->wishlist->wishes()->findOrFail($this->editingWishId);
             $wish->update($data);
@@ -378,6 +549,16 @@ class WishlistManager extends Component
                     'sort_order' => 0,
                 ]);
             });
+        }
+
+        if ($isCreating) {
+            $usedTab = in_array($this->formTab, [self::CREATE_TAB_MANUAL, self::CREATE_TAB_LINK], true)
+                ? $this->formTab
+                : self::CREATE_TAB_MANUAL;
+
+            $this->preferredCreateTab = $usedTab;
+            session()->put(self::CREATE_TAB_SESSION_KEY, $usedTab);
+            Cookie::queue(self::CREATE_TAB_COOKIE_NAME, $usedTab, 60 * 24 * 365);
         }
 
         unset($this->wishes);
@@ -565,6 +746,12 @@ class WishlistManager extends Component
         $this->url = null;
         $this->price = null;
         $this->editingWishId = null;
+        $this->linkDetailsVisible = false;
+        $this->linkFetched = false;
+        $this->fetchNotice = null;
+        $this->fetchNoticeType = 'info';
+        $this->lastFetchedUrl = null;
+        $this->formTab = $this->preferredCreateTab;
         $this->resetErrorBag();
     }
 
