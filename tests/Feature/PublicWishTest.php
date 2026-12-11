@@ -60,9 +60,9 @@ test('guest can view a single public wish page with only that wish', function ()
 
     $response->assertStatus(200);
     $response->assertSee('<title>Lego Star Wars Millennium Falcon / Mine juleønsker / Nikolaj / Gavelisten</title>', false);
-    $response->assertSee('Nikolaj');
-    $response->assertSee('Mine juleønsker');
+    $response->assertSee('<span class="truncate">Nikolaj: Mine juleønsker</span>', false);
     $response->assertSee('href="'.route('wishlist.public', $wishlist->share_token).'"', false);
+    $response->assertDontSee('<p class="text-sm font-medium text-neutral-500 dark:text-neutral-400">', false);
     $response->assertSee('Lego Star Wars Millennium Falcon');
     $response->assertSee('Collector edition set 75192');
     $response->assertSee('6.499 kr');
@@ -182,6 +182,8 @@ test('single public wish does not display phone number when owner has phone only
     ]));
 
     $response->assertStatus(200);
+    $response->assertSee('<span class="truncate">Min ønskeliste</span>', false);
+    $response->assertDontSee(': Min ønskeliste');
     $response->assertSee('Headphones');
     $response->assertDontSee('+4520231120');
     $response->assertDontSee('20231120');
@@ -201,7 +203,7 @@ test('livewire public wish component mounts and renders properly', function () {
 
     Livewire::test(PublicWish::class, ['share_token' => 'livewirewish1', 'wish' => $wish->id])
         ->assertStatus(200)
-        ->assertSee('Christmas 2026')
+        ->assertSee('Christer: Christmas 2026')
         ->assertSee('Espresso Machine')
         ->assertSee('4.500 kr');
 });

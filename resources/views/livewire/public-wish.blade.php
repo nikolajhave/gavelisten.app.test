@@ -5,6 +5,7 @@
         <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
             @php
                 $ownerName = $this->wishlist->user?->name;
+                $backLabel = $ownerName ? "{$ownerName}: {$this->wishlist->title}" : $this->wishlist->title;
             @endphp
 
             <div class="flex items-center justify-between gap-3 mb-6">
@@ -16,7 +17,7 @@
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
-                    <span class="truncate">{{ $this->wishlist->title }}</span>
+                    <span class="truncate">{{ $backLabel }}</span>
                 </a>
 
                 <div x-data="{ copied: false, shareUrl: window.location.href }" class="flex items-center gap-2 shrink-0">
@@ -45,12 +46,6 @@
                 class="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-xs"
             >
                 <div class="space-y-4 sm:space-y-5">
-                    @if ($ownerName)
-                        <p class="text-sm font-medium text-neutral-500 dark:text-neutral-400">
-                            {{ $ownerName }}
-                        </p>
-                    @endif
-
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 leading-snug">
                             {{ $this->wish->title }}
