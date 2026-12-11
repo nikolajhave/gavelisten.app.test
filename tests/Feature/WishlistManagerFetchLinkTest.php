@@ -434,3 +434,21 @@ test('restores remembered create tab from cookie when session is empty', functio
         ->assertSet('preferredCreateTab', 'link')
         ->assertSet('formTab', 'link');
 });
+
+test('keeps edit form mounted and toggled via alpine when remembered create tab is link', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::withCookies(['gavelisten_wish_create_tab' => 'link'])
+        ->test(WishlistManager::class)
+        ->assertSet('preferredCreateTab', 'link')
+        ->assertSet('formTab', 'link')
+        ->assertSeeHtml('wire:key="wish-form-link"')
+        ->assertSeeHtml('x-show="isLinkMode"')
+        ->assertSeeHtml('wire:key="wish-form-manual"')
+        ->assertSeeHtml('x-show="!isLinkMode"')
+        ->assertSeeHtml('id="wish-link-title"')
+        ->assertSeeHtml('id="wish-title"')
+        ->assertSeeHtml('id="wish-url"')
+        ->assertSeeHtml("formTab = 'manual';");
+});
