@@ -3,8 +3,9 @@
         <p>
             {{ __('Powered by') }} <a href="{{ route('home') }}" class="font-semibold hover:text-neutral-900 dark:hover:text-white transition">Gavelisten</a> — {{ __('Easy wishlist sharing for every occasion.') }}
         </p>
-        <p>
+        <div class="flex items-center gap-4">
+            <a href="{{ route('about') }}" class="underline hover:text-neutral-900 dark:hover:text-white transition">{{ __('How it works') }}</a>
             <a href="{{ route('login') }}" class="underline hover:text-neutral-900 dark:hover:text-white transition">{{ __('Create your own wishlist for free') }}</a>
-        </p>
+        </div>
     </div>
 </footer>

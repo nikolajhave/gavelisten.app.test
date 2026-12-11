@@ -18,6 +18,8 @@ Route::get('/', function () {
     return app()->call(PhoneAuth::class);
 })->name('home');
 
+Route::view('/about', 'about')->name('about');
+
 Route::get('/w/{share_token}', PublicWishlist::class)->name('wishlist.public');
 Route::get('/w/{share_token}/{wish}', PublicWish::class)
     ->whereNumber('wish')

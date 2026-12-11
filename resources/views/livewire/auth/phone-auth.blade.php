@@ -1,7 +1,12 @@
 <div class="min-h-screen flex flex-col items-center justify-center p-6 sm:p-8">
     <div class="w-full max-w-md">
-        <div class="flex justify-center mb-8">
+        <div class="flex flex-col items-center gap-2 mb-8">
             <x-app-logo size="lg" />
+            @if ($step === 'phone')
+                <p class="text-sm text-neutral-500 dark:text-neutral-400 text-center">
+                    {{ __('Simple wishlists you can share with anyone.') }}
+                </p>
+            @endif
         </div>
 
         <div class="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -466,5 +471,17 @@
                 </form>
             @endif
         </div>
+
+        @if ($step === 'phone')
+            <p class="mt-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                <a
+                    href="{{ route('about') }}"
+                    class="inline-flex items-center gap-1 hover:text-neutral-900 dark:hover:text-white transition underline underline-offset-4 decoration-neutral-300 dark:decoration-neutral-700"
+                >
+                    <span>{{ __('New here? See how Gavelisten works') }}</span>
+                    <span aria-hidden="true">&rarr;</span>
+                </a>
+            </p>
+        @endif
     </div>
 </div>
