@@ -6,7 +6,12 @@
         {{-- Title & Price --}}
         <div class="flex items-start justify-between gap-3">
             <h2 class="text-base sm:text-lg font-bold text-neutral-900 dark:text-neutral-100 leading-snug group-hover:text-neutral-950 dark:group-hover:text-white transition">
-                {{ $wish->title }}
+                <a
+                    href="{{ route('wishlist.public.wish', ['share_token' => $this->wishlist->share_token, 'wish' => $wish]) }}"
+                    class="hover:underline underline-offset-2 focus:outline-none focus-visible:underline"
+                >
+                    {{ $wish->title }}
+                </a>
             </h2>
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">

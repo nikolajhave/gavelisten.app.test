@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Livewire\Admin\WishlistRelations;
 use App\Livewire\Auth\PhoneAuth;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\PublicWish;
 use App\Livewire\PublicWishlist;
 use App\Livewire\WishlistManager;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,9 @@ Route::get('/', function () {
 })->name('home');
 
 Route::get('/w/{share_token}', PublicWishlist::class)->name('wishlist.public');
+Route::get('/w/{share_token}/{wish}', PublicWish::class)
+    ->whereNumber('wish')
+    ->name('wishlist.public.wish');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', PhoneAuth::class)->name('login');
