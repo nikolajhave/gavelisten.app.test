@@ -34,8 +34,8 @@
             <img
                 src="{{ $lightLogoUrl }}"
                 alt="{{ $name }}"
-                width="512"
-                height="153"
+                width="640"
+                height="179"
                 class="{{ $imageClasses }} transition group-hover:opacity-85"
             >
         </picture>
@@ -49,8 +49,8 @@
             <img
                 src="{{ $lightLogoUrl }}"
                 alt="{{ $name }}"
-                width="512"
-                height="153"
+                width="640"
+                height="179"
                 class="{{ $imageClasses }}"
             >
         </picture>

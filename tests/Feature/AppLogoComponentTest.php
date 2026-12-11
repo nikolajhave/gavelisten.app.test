@@ -30,6 +30,8 @@ test('app logo component renders with default large size, dark mode source, and 
             ->assertSee('media="(prefers-color-scheme: dark)"', false)
             ->assertSee('gavelisten_logo', false)
             ->assertSee('gavelisten_logo_dark', false)
+            ->assertSee('width="640"', false)
+            ->assertSee('height="179"', false)
             ->assertSee('h-14 sm:h-16', false)
             ->assertSee('alt="Gavelisten"', false);
     } finally {
